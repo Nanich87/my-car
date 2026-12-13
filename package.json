@@ -3,6 +3,7 @@
   "main": "app/app.ts",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "dependencies": {
     "@nativescript-community/sqlite": "4.1.2",
     "@nativescript/core": "~9.1.0",

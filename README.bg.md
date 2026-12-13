@@ -15,6 +15,7 @@
 <img src="https://img.shields.io/badge/NativeScript-9-65adf1?logo=nativescript&logoColor=white" alt="NativeScript 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white" alt="TypeScript" />
 <img src="https://img.shields.io/badge/Android-34a853?logo=android&logoColor=white" alt="Android" />
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-f0a500" alt="MIT License" /></a>
 </div>
 
 ## Възможности
@@ -118,3 +119,7 @@ App_Resources/           икони, име, Android / iOS настройки
   - Използват се синхронните заявки на плъгина, които изискват NativeScript 9.1 или по-нов.
 - Известията използват [`@nativescript/local-notifications`](https://github.com/NativeScript/plugins/tree/main/packages/local-notifications). Android може да ги забави с до около час, за да пести батерия. Версията на плъгина е фиксирана, защото кодът заобикаля грешка в него чрез вътрешен му клас.
 - Менюто „⋮“ показва броя планирани известия и пуска тестово известие.
+
+## Лиценз
+
+[MIT](LICENSE)

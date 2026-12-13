@@ -15,6 +15,7 @@
 <img src="https://img.shields.io/badge/NativeScript-9-65adf1?logo=nativescript&logoColor=white" alt="NativeScript 9" />
 <img src="https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white" alt="TypeScript" />
 <img src="https://img.shields.io/badge/Android-34a853?logo=android&logoColor=white" alt="Android" />
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-f0a500" alt="MIT License" /></a>
 </div>
 
 > The app's interface is in **Bulgarian** only.
@@ -120,3 +121,7 @@ App_Resources/           icons, name, Android / iOS settings
   - The plugin's synchronous queries are used; they require NativeScript 9.1 or newer.
 - Reminders use [`@nativescript/local-notifications`](https://github.com/NativeScript/plugins/tree/main/packages/local-notifications). Android may delay them by up to about an hour to save battery. The plugin version is pinned because the code works around a bug in it through one of its internal classes.
 - The "⋮" menu shows the number of scheduled reminders and sends a test reminder.
+
+## License
+
+[MIT](LICENSE)
