@@ -60,6 +60,28 @@ npm run format          # форматиране с Prettier
 
 Приложението е пробвано на Android. iOS ресурсите (икона, име) са подготвени, но не е пускано на iPhone.
 
+## Издания (releases)
+
+Готовите подписани APK файлове са на страницата [Releases](https://github.com/Nanich87/my-car/releases).
+
+Качването на таг с версия компилира подписан release APK и го публикува като GitHub Release ([`release.yml`](.github/workflows/release.yml)):
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Тагът задава версията на приложението (`v1.2.3` → versionName `1.2.3`, versionCode `10203`).
+
+Подписването използва тези secrets на хранилището (_Settings → Secrets and variables → Actions_):
+
+| Secret                      | Стойност                            |
+| --------------------------- | ----------------------------------- |
+| `ANDROID_KEYSTORE_BASE64`   | файлът с ключа, `base64 -w0 my.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | парола на keystore файла            |
+| `ANDROID_KEY_ALIAS`         | име (alias) на ключа                |
+| `ANDROID_KEY_PASSWORD`      | парола на ключа                     |
+
 ## Структура
 
 ```

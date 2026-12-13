@@ -1,0 +1,131 @@
+name: Release
+
+# Пуска се при качване на таг с версия, напр.:
+#   git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write # нужно за създаване на GitHub Release
+
+env:
+  NATIVESCRIPT_CLI_VERSION: 9.1.2
+  JAVA_VERSION: 17
+  ANDROID_COMPILE_SDK: 36
+  ANDROID_BUILD_TOOLS: 36.0.0
+
+jobs:
+  android:
+    name: Signed Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository secret: $name"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      # v1.2.3 → versionName "1.2.3", versionCode 10203
+      - name: Set app version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Tag must look like v1.2.3, got $GITHUB_REF_NAME"
+            exit 1
+          fi
+          CODE=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+          sed -i -E \
+            -e "s/versionCode [0-9]+/versionCode $CODE/" \
+            -e "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" \
+            App_Resources/Android/app.gradle
+          grep -E "versionCode|versionName" App_Resources/Android/app.gradle
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+          cache-dependency-path: |
+            App_Resources/Android/*.gradle
+            package-lock.json
+
+      # NativeScript отказва да компилира без пакета "emulator" (ns doctor).
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+          packages: >-
+            platform-tools
+            emulator
+            platforms;android-${{ env.ANDROID_COMPILE_SDK }}
+            build-tools;${{ env.ANDROID_BUILD_TOOLS }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install NativeScript CLI
+        run: |
+          npm install --global nativescript@${{ env.NATIVESCRIPT_CLI_VERSION }}
+          ns usage-reporting disable
+          ns error-reporting disable
+
+      - name: Decode keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: Build signed APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ns build android --release \
+            --compileSdk "$ANDROID_COMPILE_SDK" \
+            --key-store-path "$RUNNER_TEMP/release.jks" \
+            --key-store-password "$ANDROID_KEYSTORE_PASSWORD" \
+            --key-store-alias "$ANDROID_KEY_ALIAS" \
+            --key-store-alias-password "$ANDROID_KEY_PASSWORD" \
+            --copy-to "$RUNNER_TEMP/my-car-$VERSION.apk"
+
+      - name: Verify signature
+        run: |
+          "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs \
+            "$RUNNER_TEMP/my-car-$VERSION.apk"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/my-car-$VERSION.apk" \
+            --title "Моята кола $VERSION" \
+            --generate-notes
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
