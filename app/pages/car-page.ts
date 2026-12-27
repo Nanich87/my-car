@@ -5,6 +5,7 @@ import { Car, categoryLabel, DocumentStatus, Expense, serviceItemName } from '..
 import { deleteCar, deleteExpense, getCar, getExpenses, getIntervals } from '../data/store'
 import { L } from '../strings'
 import { editCarDialog } from './car-dialog'
+import { viewExpenseAttachments } from './view-attachment'
 
 function shortDays(n: number): string {
   if (n < 0) {
@@ -110,10 +111,6 @@ class CarViewModel extends Observable {
       details.push(e.note)
     }
 
-    if (e.attachmentCount) {
-      details.push(L.car.attachments(e.attachmentCount))
-    }
-
     const amountText = formatMoney(e.amountCents)
     const categoryText = categoryLabel(e.category)
 
@@ -121,17 +118,22 @@ class CarViewModel extends Observable {
       categoryText,
       amountText,
       details: details.join(' · '),
+      attachmentsText: e.attachmentCount ? L.car.attachments(e.attachmentCount) : '',
+      openAttachments: () => viewExpenseAttachments(e.id),
       open: () => this.expenseMenu(e, categoryText, amountText),
     }
   }
 
   private async expenseMenu(e: Expense, categoryText: string, amountText: string): Promise<void> {
+    const attachments = e.attachmentCount ? L.attachments.menu(e.attachmentCount) : undefined
     const choice = await Dialogs.action({
       title: L.car.expenseTitle(categoryText, amountText),
       cancelButtonText: L.common.cancel,
-      actions: [L.common.edit, L.common.delete],
+      actions: [...(attachments ? [attachments] : []), L.common.edit, L.common.delete],
     })
-    if (choice === L.common.edit) {
+    if (attachments && choice === attachments) {
+      await viewExpenseAttachments(e.id)
+    } else if (choice === L.common.edit) {
       Frame.topmost().navigate({ moduleName: 'pages/expense-page', context: { carId: this.carId, expenseId: e.id } })
     } else if (choice === L.common.delete) {
       const ok = await Dialogs.confirm({

@@ -177,6 +177,9 @@ export const L = {
 
   attachments: {
     title: 'Прикачени файлове',
+    /** ред в менюто на разход */
+    menu: (n: number) => `Прикачени файлове (${n})`,
+    listItem: (n: number, name: string) => `${n}. ${name}`,
     takePhoto: 'Снимай',
     chooseFile: 'Избери файл',
     copying: 'Копиране…',

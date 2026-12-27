@@ -34,7 +34,7 @@
 
 - **Documents with an expiry date:** vignette (annual, quarterly, monthly, weekly, weekend), third-party liability, technical inspection and casco. "Valid until" is calculated automatically from the date and the period but can be changed by hand. Expiring documents are visible right in the list of cars.
 - **Reminders before expiry:** 30, 7 and 1 day before and on the day of expiry, at 10:00. They work with the app closed and are restored after the phone restarts.
-- **Attachments:** invoices, receipts, photos, PDFs and other files for each expense – take a photo on the spot or choose files from the phone (or the cloud). Android only.
+- **Attachments:** invoices, receipts, photos, PDFs and other files for each expense – take a photo on the spot or choose files from the phone (or the cloud), then open them from the list of expenses with the 📎 button. Android only.
 - **Dark mode** and the standard Android calendar for picking dates.
 - **Data stays on the phone** in a local SQLite database. No server, no registration, no internet needed.
 
@@ -109,6 +109,7 @@ app/
     expense-page.*       add / edit an expense
     service-page.*       service – what was replaced and when
     car-dialog.ts        add / edit a car
+    view-attachment.ts   viewing the attached files
 tests/                   tests of logic.ts and format.ts (node --test)
 App_Resources/           icons, name, Android / iOS settings
 ```

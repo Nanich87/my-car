@@ -105,9 +105,16 @@ ListView {
 
 /* ---------- Списък с колите ---------- */
 
-.car-row,
-.exp-row {
+.car-row {
   padding: 14 16;
+}
+
+.exp-main {
+  margin: 14 0 14 16;
+}
+
+.exp-side {
+  margin: 14 16 14 0;
 }
 
 .car-name {
@@ -226,6 +233,23 @@ ListView {
 }
 
 /* ---------- Прикачени файлове ---------- */
+
+/* бутонът 📎 в списъка с разходи – с отстъп, за да се уцелва лесно с пръст */
+.exp-att {
+  margin-top: 6;
+  padding: 10 14;
+  font-size: 15;
+  text-align: center;
+  horizontal-align: right;
+  border-radius: 8;
+  color: #1a5fcf;
+  background-color: #e6eefb;
+}
+
+.ns-dark .exp-att {
+  color: #6ea8ff;
+  background-color: #1c2330;
+}
 
 .att-row {
   padding: 6 4;

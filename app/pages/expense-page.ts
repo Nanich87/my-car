@@ -15,7 +15,6 @@ import {
   attachmentPath,
   chooseFiles,
   importFile,
-  openAttachment,
   removeOrphanFiles,
   takePhoto,
 } from '../data/attachments'
@@ -32,6 +31,7 @@ import {
 } from '../data/model'
 import { getAttachments, getExpense, saveExpense } from '../data/store'
 import { L } from '../strings'
+import { viewAttachment } from './view-attachment'
 
 interface NavContext {
   carId: string
@@ -235,7 +235,7 @@ class ExpenseViewModel extends Observable {
           sizeText: formatFileSize(a.size),
           isImage,
           thumb: isImage ? attachmentPath(a) : undefined,
-          open: () => this.openFile(a),
+          open: () => viewAttachment(a),
           remove: () => this.removeFile(a),
         }
       }),
@@ -285,19 +285,6 @@ class ExpenseViewModel extends Observable {
     this.set('copying', false)
     if (failed) {
       await this.error(L.attachments.copyFailed(failed))
-    }
-  }
-
-  private async openFile(a: Attachment): Promise<void> {
-    if (!attachmentExists(a)) {
-      return this.error(L.attachments.missing)
-    }
-
-    try {
-      openAttachment(a)
-    } catch (e) {
-      console.error('openAttachment', e)
-      await this.error(L.attachments.cannotOpen)
     }
   }
 

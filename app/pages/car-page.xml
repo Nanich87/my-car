@@ -54,12 +54,18 @@
     <!-- Списък с разходи -->
     <Repeater items="{{ expenses }}">
       <Repeater.itemTemplate>
-        <GridLayout columns="*, auto" class="exp-row exp-sep" tap="{{ open }}">
-          <StackLayout col="0">
+        <GridLayout columns="*, auto" class="exp-sep">
+          <!-- tap стига и до родителя, затова редът се докосва през слой отдолу, а не през самия GridLayout:
+               иначе бутонът за прикачените файлове отваря и менюто на разхода -->
+          <StackLayout colSpan="2" tap="{{ open }}" />
+          <StackLayout col="0" class="exp-main">
             <Label text="{{ categoryText }}" class="exp-cat" />
             <Label text="{{ details }}" class="muted" textWrap="true" />
           </StackLayout>
-          <Label col="1" text="{{ amountText }}" class="amount" verticalAlignment="center" />
+          <StackLayout col="1" verticalAlignment="center" class="exp-side">
+            <Label text="{{ amountText }}" class="amount" />
+            <Label text="{{ attachmentsText }}" tap="{{ openAttachments }}" class="exp-att" visibility="{{ attachmentsText ? 'visible' : 'collapsed' }}" />
+          </StackLayout>
         </GridLayout>
       </Repeater.itemTemplate>
     </Repeater>
