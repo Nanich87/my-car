@@ -1,4 +1,15 @@
-import { Dialogs, Frame, ItemEventData, NavigatedData, Observable, Page } from '@nativescript/core'
+import { Dialogs, Frame, isAndroid, ItemEventData, NavigatedData, Observable, Page } from '@nativescript/core'
+import { removeOrphanFiles } from '../data/attachments'
+import {
+  applyRestore,
+  chooseBackupSource,
+  chooseBackupTarget,
+  clearStaging,
+  readBackup,
+  RestorePreview,
+  writeBackup,
+} from '../data/backup'
+import { BackupError } from '../data/backup-format'
 import { dbReady } from '../data/db'
 import { daysText, formatMoney } from '../data/format'
 import { documentStatus, sumCents, toIsoDate } from '../data/logic'
@@ -17,6 +28,8 @@ interface CarRow extends Car {
 
 class CarsViewModel extends Observable {
   cars: CarRow[] = []
+  /** Какво се изпълнява в момента (архивиране); празно = нищо. */
+  busyText = ''
 
   refresh(): void {
     const today = toIsoDate(new Date())
@@ -42,6 +55,10 @@ class CarsViewModel extends Observable {
   }
 
   addCar = async (): Promise<void> => {
+    if (this.busyText) {
+      return
+    }
+
     if (await editCarDialog()) {
       this.refresh()
     }
@@ -55,19 +72,140 @@ class CarsViewModel extends Observable {
   }
 
   moreMenu = async (): Promise<void> => {
+    if (this.busyText) {
+      return
+    }
+
     const count = await scheduledCount()
     const choice = await Dialogs.action({
       title: L.cars.scheduledNotifications(count),
       cancelButtonText: L.common.close,
-      actions: [L.cars.testNotification],
+      actions: [...(isAndroid ? [L.backup.create, L.backup.restore] : []), L.cars.testNotification],
     })
-    if (choice === L.cars.testNotification && !(await testNotification())) {
+    if (choice === L.backup.create) {
+      await this.backup()
+    } else if (choice === L.backup.restore) {
+      await this.restore()
+    } else if (choice === L.cars.testNotification && !(await testNotification())) {
       await Dialogs.alert({
         title: L.cars.notificationsOffTitle,
         message: L.cars.notificationsOffMessage,
         okButtonText: L.common.ok,
       })
     }
+  }
+
+  ignoreTap = (): void => {}
+
+  // ---------- Архив ----------
+
+  private async backup(): Promise<void> {
+    const title = L.backup.create
+    try {
+      const uri = await chooseBackupTarget()
+      if (!uri) {
+        return
+      }
+
+      this.set('busyText', L.backup.writing)
+      const res = await writeBackup(uri)
+      this.set('busyText', '')
+      const lines = [L.backup.done(L.backup.contents(res.cars, res.expenses, res.files))]
+      if (res.missingFiles) {
+        lines.push(L.backup.missingFiles(res.missingFiles))
+      }
+
+      await Dialogs.alert({ title, message: lines.join('\n\n'), okButtonText: L.common.ok })
+    } catch (e) {
+      console.error('backup', e)
+      this.set('busyText', '')
+      await Dialogs.alert({ title: L.common.error, message: L.backup.writeFailed, okButtonText: L.common.ok })
+    }
+  }
+
+  private async restore(): Promise<void> {
+    let error = L.backup.readFailed
+    try {
+      const uri = await chooseBackupSource()
+      if (!uri) {
+        return
+      }
+
+      this.set('busyText', L.backup.reading)
+      const preview = await readBackup(uri)
+      this.set('busyText', '')
+      const mode = await this.chooseRestoreMode(preview)
+      if (!mode) {
+        return
+      }
+
+      error = L.backup.restoreFailed
+      applyRestore(preview.data, mode)
+      this.refresh()
+      const contents = L.backup.contents(preview.cars, preview.expenses, preview.files)
+      await Dialogs.alert({ title: L.backup.restore, message: L.backup.restored(contents), okButtonText: L.common.ok })
+    } catch (e) {
+      console.error('restore', e)
+      this.set('busyText', '')
+      removeOrphanFiles() // файлове, преместени преди грешката
+      if (e instanceof BackupError) {
+        error = e.reason === 'newer' ? L.backup.newer : L.backup.invalid
+      }
+
+      await Dialogs.alert({ title: L.common.error, message: error, okButtonText: L.common.ok })
+    } finally {
+      clearStaging()
+    }
+  }
+
+  /** Показва какво има в архива и пита как да се зареди; null = отказ. */
+  private async chooseRestoreMode(p: RestorePreview): Promise<'merge' | 'replace' | null> {
+    const title = L.backup.restore
+    if (!p.cars) {
+      await Dialogs.alert({ title, message: L.backup.empty, okButtonText: L.common.ok })
+
+      return null
+    }
+
+    const lines = [
+      L.backup.inBackup(L.backup.contents(p.cars, p.expenses, p.files)),
+      L.backup.diff(p.added, p.changed),
+      ...(p.missingFiles ? [L.backup.missingFiles(p.missingFiles)] : []),
+      ...(p.data.skipped ? [L.backup.skipped(p.data.skipped)] : []),
+    ]
+    const current = this.cars
+    // няма какво да се губи – не питаме за начина
+    if (!current.length) {
+      const ok = await Dialogs.confirm({
+        title,
+        message: lines.join('\n\n'),
+        okButtonText: L.backup.restoreOk,
+        cancelButtonText: L.common.cancel,
+      })
+
+      return ok ? 'merge' : null
+    }
+
+    // затваряне с „назад“ връща false, затова „Замени всичко“ е неутралният бутон (undefined), а не „cancel“
+    const choice = await Dialogs.confirm({
+      title,
+      message: [...lines, L.backup.modes].join('\n\n'),
+      okButtonText: L.backup.merge,
+      neutralButtonText: L.backup.replace,
+      cancelButtonText: L.common.cancel,
+    })
+    if (choice !== undefined) {
+      return choice ? 'merge' : null
+    }
+
+    const sure = await Dialogs.confirm({
+      title: L.backup.replace,
+      message: L.backup.replaceConfirm(current.map((c) => c.name).join(', ')),
+      okButtonText: L.backup.replace,
+      cancelButtonText: L.common.cancel,
+    })
+
+    return sure ? 'replace' : null
   }
 }
 

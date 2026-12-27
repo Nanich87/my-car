@@ -35,6 +35,7 @@
 - **Documents with an expiry date:** vignette (annual, quarterly, monthly, weekly, weekend), third-party liability, technical inspection and casco. "Valid until" is calculated automatically from the date and the period but can be changed by hand. Expiring documents are visible right in the list of cars.
 - **Reminders before expiry:** 30, 7 and 1 day before and on the day of expiry, at 10:00. They work with the app closed and are restored after the phone restarts.
 - **Attachments:** invoices, receipts, photos, PDFs and other files for each expense – take a photo on the spot or choose files from the phone (or the cloud), then open them from the list of expenses with the 📎 button. Android only.
+- **Backup and moving to another phone:** the "⋮" menu saves all cars, expenses and attached files to a single ZIP file, wherever you choose. When restoring, the backup is merged with the current data or replaces it. Android only.
 - **Dark mode** and the standard Android calendar for picking dates.
 - **Data stays on the phone** in a local SQLite database. No server, no registration, no internet needed.
 
@@ -101,8 +102,12 @@ app/
     format.ts            formatting for display (1 234,56 €, 12.03.2027)
     db.ts                SQLite database: schema, migrations, transactions
     store.ts             reading and writing cars, expenses and intervals
+    backup.ts            backup and restore (ZIP)
+    backup-format.ts     contents of the backup: validation and comparison with the current data
     attachments.ts       attached files: camera, choosing, opening, cleanup
     notify.ts            scheduling of reminders for expiring documents
+  workers/
+    zip.worker.ts        writing and reading the ZIP on a separate thread
   pages/
     cars-page.*          list of cars
     car-page.*           summary and expenses of a car
@@ -110,7 +115,7 @@ app/
     service-page.*       service – what was replaced and when
     car-dialog.ts        add / edit a car
     view-attachment.ts   viewing the attached files
-tests/                   tests of logic.ts and format.ts (node --test)
+tests/                   tests of logic.ts, format.ts and backup-format.ts (node --test)
 App_Resources/           icons, name, Android / iOS settings
 ```
 
@@ -123,6 +128,10 @@ App_Resources/           icons, name, Android / iOS settings
   - The schema is versioned with `PRAGMA user_version`: every change is a new function in `MIGRATIONS` in `app/data/db.ts`, run in a transaction.
   - On first start, data from older versions (kept in `ApplicationSettings`) is migrated automatically.
   - The plugin's synchronous queries are used; they require NativeScript 9.1 or newer.
+- The backup is a ZIP with `data.json` and an `attachments/` folder. It is not password protected.
+  - The format is versioned (`BACKUP_VERSION` in `app/data/backup-format.ts`); a backup from a newer version is refused.
+  - The backup is unpacked to a temporary folder and checked before anything is changed. The database is written in a single transaction.
+  - When merging, records are matched by `id`: new ones are added, different ones become as in the backup, attached files are never removed. A car entered separately on two phones stays as two cars.
 - Reminders use [`@nativescript/local-notifications`](https://github.com/NativeScript/plugins/tree/main/packages/local-notifications). Android may delay them by up to about an hour to save battery. The plugin version is pinned because the code works around a bug in it through one of its internal classes.
 - The "⋮" menu shows the number of scheduled reminders and sends a test reminder.
 

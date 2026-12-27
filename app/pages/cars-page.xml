@@ -34,5 +34,13 @@
       <Label text="{{ t('cars.empty') }}" textWrap="true" class="text-center" />
       <Button text="{{ t('cars.addFirst') }}" tap="{{ addCar }}" class="-primary" />
     </StackLayout>
+
+    <!-- Покрива екрана, за да не се променят данни по време на архивиране -->
+    <GridLayout class="busy" visibility="{{ busyText ? 'visible' : 'collapsed' }}" tap="{{ ignoreTap }}">
+      <StackLayout verticalAlignment="center">
+        <ActivityIndicator busy="{{ busyText ? true : false }}" />
+        <Label text="{{ busyText }}" class="text-center" />
+      </StackLayout>
+    </GridLayout>
   </GridLayout>
 </Page>

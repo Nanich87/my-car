@@ -1,6 +1,7 @@
 /**
  * Достъп до данните (SQLite, виж db.ts). Изчисленията са в logic.ts, форматирането – в format.ts.
  */
+import { BackupCar, BackupData, BackupExpense, mergeAttachments } from './backup-format'
 import { exec, query, queryOne, transaction } from './db'
 import { withDefaultIntervals } from './logic'
 import { Attachment, Car, Expense, Interval } from './model'
@@ -223,6 +224,10 @@ export function getAttachmentFiles(): Set<string> {
 
 /** Интервали за конкретна кола (собствените настройки върху стойностите по подразбиране). */
 export function getIntervals(carId: string): Record<string, Interval> {
+  return withDefaultIntervals(getCustomIntervals(carId))
+}
+
+function getCustomIntervals(carId: string): Record<string, Interval> {
   const custom: Record<string, Interval> = {}
   const rows = query<{ item_key: string; km: number; months: number }>(
     'SELECT item_key, km, months FROM service_intervals WHERE car_id = ?',
@@ -232,7 +237,7 @@ export function getIntervals(carId: string): Record<string, Interval> {
     custom[r.item_key] = { km: r.km, months: r.months }
   }
 
-  return withDefaultIntervals(custom)
+  return custom
 }
 
 export function saveInterval(carId: string, key: string, interval: Interval): void {
@@ -241,4 +246,46 @@ export function saveInterval(carId: string, key: string, interval: Interval): vo
      ON CONFLICT(car_id, item_key) DO UPDATE SET km = excluded.km, months = excluded.months`,
     [carId, key, interval.km, interval.months],
   )
+}
+
+// ---------- Архив (виж backup.ts) ----------
+
+/** Всички данни в реда, в който са въвеждани. */
+export function exportData(): BackupData {
+  const cars = getCars().map((c): BackupCar => ({ ...c, intervals: getCustomIntervals(c.id) }))
+  const expenses = query<ExpenseRow>(`${EXPENSE_SELECT} ORDER BY e.rowid`).map((r): BackupExpense => {
+    const e = rowToExpense(r)
+    delete e.attachmentCount
+
+    return { ...e, attachments: r.attachment_count ? getAttachments(e.id) : [] }
+  })
+
+  return { cars, expenses }
+}
+
+/** Записва данни от архив наведнъж: върху текущите (съвпадащите се обновяват) или вместо тях. */
+export function importData(data: BackupData, replace: boolean): void {
+  transaction(() => {
+    if (replace) {
+      exec('DELETE FROM cars') // останалото се трие каскадно
+    }
+
+    for (const c of data.cars) {
+      exec(
+        `INSERT INTO cars (id, name, plate) VALUES (?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, plate = excluded.plate`,
+        [c.id, c.name, c.plate],
+      )
+      for (const [key, interval] of Object.entries(c.intervals)) {
+        saveInterval(c.id, key, interval)
+      }
+    }
+
+    for (const e of data.expenses) {
+      const attachments = mergeAttachments(getAttachments(e.id), e.attachments)
+      writeExpense(e)
+      writeAttachments(e.id, attachments)
+    }
+  })
+  changed()
 }

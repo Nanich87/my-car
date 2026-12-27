@@ -9,5 +9,12 @@
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["tests/**/*.ts", "app/data/logic.ts", "app/data/model.ts", "app/data/format.ts", "app/strings.ts"]
+  "include": [
+    "tests/**/*.ts",
+    "app/data/logic.ts",
+    "app/data/backup-format.ts",
+    "app/data/model.ts",
+    "app/data/format.ts",
+    "app/strings.ts"
+  ]
 }

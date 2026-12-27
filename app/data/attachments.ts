@@ -5,7 +5,8 @@
  * се пази само името им. Нов файл се копира веднага, но записът му се създава чак при запазване
  * на разхода; каквото няма запис в базата, се трие от removeOrphanFiles().
  */
-import { AndroidActivityResultEventData, Application, File, knownFolders, path, Utils } from '@nativescript/core'
+import { File, knownFolders, path, Utils } from '@nativescript/core'
+import { currentActivity, startForResult } from './activity-result'
 import { fileExtension } from './logic'
 import { Attachment } from './model'
 import { getAttachmentFiles, newId } from './store'
@@ -13,12 +14,12 @@ import { getAttachmentFiles, newId } from './store'
 const JPEG = 'image/jpeg'
 const UNKNOWN_MIME = 'application/octet-stream'
 
-function folderPath(): string {
+export function attachmentsFolder(): string {
   return knownFolders.documents().getFolder('attachments').path // създава папката, ако я няма
 }
 
 export function attachmentPath(a: Attachment): string {
-  return path.join(folderPath(), a.file)
+  return path.join(attachmentsFolder(), a.file)
 }
 
 export function attachmentExists(a: Attachment): boolean {
@@ -37,38 +38,11 @@ function contentUri(filePath: string, name: string): android.net.Uri {
   )
 }
 
-let lastRequestCode = 7100
-
-/** Пуска чужд екран и чака резултата му; null = отказ. */
-function startForResult(intent: android.content.Intent): Promise<{ data?: android.content.Intent } | null> {
-  return new Promise((resolve, reject) => {
-    const app = Application.android
-    const requestCode = ++lastRequestCode
-    const onResult = (args: AndroidActivityResultEventData) => {
-      if (args.requestCode !== requestCode) {
-        return
-      }
-
-      app.off(app.activityResultEvent, onResult)
-      resolve(args.resultCode === android.app.Activity.RESULT_OK ? { data: args.intent } : null)
-    }
-
-    app.on(app.activityResultEvent, onResult)
-    try {
-      const activity = app.foregroundActivity ?? app.startActivity
-      activity.startActivityForResult(intent, requestCode)
-    } catch (e) {
-      app.off(app.activityResultEvent, onResult)
-      reject(e)
-    }
-  })
-}
-
 /** Снима с камерата на телефона; null = отказ. */
 export async function takePhoto(name: string): Promise<Attachment | null> {
   const id = newId()
   const file = `${id}.jpg`
-  const target = path.join(folderPath(), file)
+  const target = path.join(attachmentsFolder(), file)
   const intent = new android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
   intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, contentUri(target, name))
   intent.addFlags(
@@ -108,7 +82,7 @@ export async function importFile(uri: android.net.Uri): Promise<Attachment> {
   const name = source.getName() || id
   const ext = fileExtension(name) || android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
   const file = ext ? `${id}.${ext}` : id
-  const target = path.join(folderPath(), file)
+  const target = path.join(attachmentsFolder(), file)
 
   await new Promise<void>((resolve, reject) => {
     source.copyToFile(
@@ -129,8 +103,7 @@ export function openAttachment(a: Attachment): void {
   const intent = new android.content.Intent(android.content.Intent.ACTION_VIEW)
   intent.setDataAndType(contentUri(attachmentPath(a), a.name), a.mime)
   intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-  const activity = Application.android.foregroundActivity ?? Application.android.startActivity
-  activity.startActivity(intent)
+  currentActivity().startActivity(intent)
 }
 
 /** Трие файловете без запис в базата (изтрит разход или кола, отказана редакция). */
