@@ -26,6 +26,20 @@ export interface Expense {
   parts?: string[]
   /** До коя дата е валиден документът (винетка, ГО, ТП, каско) – ISO */
   validUntil?: string
+  /** Брой прикачени файлове (само при четене; самите файлове – с getAttachments) */
+  attachmentCount?: number
+}
+
+/** Файл към разход (фактура, бележка, снимка). */
+export interface Attachment {
+  id: string
+  /** Име на файла в папката на приложението */
+  file: string
+  /** Име за показване (оригиналното име на файла) */
+  name: string
+  mime: string
+  /** Размер в байтове */
+  size: number
 }
 
 // ---------- Категории ----------

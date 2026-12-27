@@ -5,6 +5,7 @@ purpose of the file is to pass control to the app’s first module.
 */
 
 import { Application } from '@nativescript/core'
+import { removeOrphanFiles } from './data/attachments'
 import { dbReady } from './data/db'
 import { requestReschedule } from './data/notify'
 import { onDataChanged } from './data/store'
@@ -15,6 +16,9 @@ Application.setResources({ ...Application.getResources(), t })
 
 // известията се пренареждат след промяна на данните и при стартиране
 onDataChanged(requestReschedule)
+// файловете на изтрити разходи и коли; при стартиране – и останалите от прекъсната редакция
+onDataChanged(removeOrphanFiles)
+dbReady.then(removeOrphanFiles).catch((e) => console.error('dbReady', e))
 Application.on(Application.launchEvent, () => {
   dbReady.then(requestReschedule).catch((e) => console.error('dbReady', e))
 })

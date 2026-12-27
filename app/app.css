@@ -225,6 +225,38 @@ ListView {
   font-size: 14;
 }
 
+/* ---------- Прикачени файлове ---------- */
+
+.att-row {
+  padding: 6 4;
+}
+
+.att-thumb {
+  width: 48;
+  height: 48;
+  margin-right: 12;
+  border-radius: 6;
+}
+
+.att-icon {
+  font-size: 28;
+  text-align: center;
+}
+
+.att-name {
+  font-size: 16;
+}
+
+.att-remove {
+  color: #c62828;
+  font-size: 20;
+  padding: 12 14;
+}
+
+.ns-dark .att-remove {
+  color: #ff6b6b;
+}
+
 /* ---------- Форма за разход ---------- */
 
 .form {

@@ -100,6 +100,19 @@ const MIGRATIONS: (() => void)[] = [
     exec('UPDATE expenses SET amount_cents = CAST(ROUND(amount * 100) AS INTEGER)')
     exec('ALTER TABLE expenses DROP COLUMN amount')
   },
+
+  // 3: прикачени файлове (самите файлове са в папка „attachments“, виж attachments.ts)
+  () => {
+    exec(`CREATE TABLE attachments (
+      id         TEXT PRIMARY KEY,
+      expense_id TEXT NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+      file       TEXT NOT NULL,            -- име на файла в папката
+      name       TEXT NOT NULL,            -- име за показване
+      mime       TEXT NOT NULL,
+      size       INTEGER NOT NULL DEFAULT 0
+    )`)
+    exec('CREATE INDEX attachments_expense ON attachments(expense_id)')
+  },
 ]
 
 function migrate() {

@@ -228,3 +228,10 @@ export function serviceStatus(
     return { item, interval, last, dueKm, dueDate, state }
   })
 }
+
+// ---------- Прикачени файлове ----------
+
+/** Разширение на файл с малки букви, без точката; празно, ако няма или не е обикновено. */
+export function fileExtension(name: string): string {
+  return /[^.]\.([a-z0-9]{1,8})$/i.exec(name)?.[1].toLowerCase() ?? ''
+}

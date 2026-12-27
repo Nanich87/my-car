@@ -3,7 +3,7 @@
  */
 import { exec, query, queryOne, transaction } from './db'
 import { withDefaultIntervals } from './logic'
-import { Car, Expense, Interval } from './model'
+import { Attachment, Car, Expense, Interval } from './model'
 
 // ---------- Известяване за промени ----------
 
@@ -24,7 +24,7 @@ function changed() {
   }
 }
 
-function newId(): string {
+export function newId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
 }
 
@@ -47,6 +47,7 @@ interface ExpenseRow {
   note: string | null
   valid_until: string | null
   parts: string | null
+  attachment_count: number
 }
 
 function rowToCar(r: CarRow): Car {
@@ -75,11 +76,16 @@ function rowToExpense(r: ExpenseRow): Expense {
     e.parts = r.parts.split(',')
   }
 
+  if (r.attachment_count) {
+    e.attachmentCount = r.attachment_count
+  }
+
   return e
 }
 
 const EXPENSE_SELECT = `
-  SELECT e.*, (SELECT group_concat(part) FROM expense_parts p WHERE p.expense_id = e.id) AS parts
+  SELECT e.*, (SELECT group_concat(part) FROM expense_parts p WHERE p.expense_id = e.id) AS parts,
+    (SELECT COUNT(*) FROM attachments a WHERE a.expense_id = e.id) AS attachment_count
   FROM expenses e`
 const EXPENSE_ORDER = 'ORDER BY e.date DESC, e.rowid DESC'
 
@@ -137,7 +143,7 @@ export function saveCar(car: { id?: string; name: string; plate?: string }): Car
 }
 
 export function deleteCar(id: string): void {
-  // ON DELETE CASCADE трие и разходите, частите и интервалите
+  // ON DELETE CASCADE трие и разходите, частите, интервалите и записите за прикачени файлове
   exec('DELETE FROM cars WHERE id = ?', [id])
   changed()
 }
@@ -169,9 +175,13 @@ export function getExpense(id: string): Expense | undefined {
   return r ? rowToExpense(r) : undefined
 }
 
-export function saveExpense(exp: Omit<Expense, 'id'> & { id?: string }): Expense {
+/** Записва разхода заедно с пълния списък на прикачените му файлове. */
+export function saveExpense(exp: Omit<Expense, 'id'> & { id?: string }, attachments: readonly Attachment[]): Expense {
   const res: Expense = { ...exp, id: exp.id ?? newId() }
-  transaction(() => writeExpense(res))
+  transaction(() => {
+    writeExpense(res)
+    writeAttachments(res.id, attachments)
+  })
   changed()
 
   return res
@@ -180,6 +190,33 @@ export function saveExpense(exp: Omit<Expense, 'id'> & { id?: string }): Expense
 export function deleteExpense(id: string): void {
   exec('DELETE FROM expenses WHERE id = ?', [id])
   changed()
+}
+
+// ---------- Прикачени файлове ----------
+
+function writeAttachments(expenseId: string, attachments: readonly Attachment[]) {
+  exec('DELETE FROM attachments WHERE expense_id = ?', [expenseId])
+  for (const a of attachments) {
+    exec('INSERT INTO attachments (id, expense_id, file, name, mime, size) VALUES (?, ?, ?, ?, ?, ?)', [
+      a.id,
+      expenseId,
+      a.file,
+      a.name,
+      a.mime,
+      a.size,
+    ])
+  }
+}
+
+export function getAttachments(expenseId: string): Attachment[] {
+  return query<Attachment>('SELECT id, file, name, mime, size FROM attachments WHERE expense_id = ? ORDER BY rowid', [
+    expenseId,
+  ])
+}
+
+/** Имената на всички файлове, които имат запис в базата. */
+export function getAttachmentFiles(): Set<string> {
+  return new Set(query<{ file: string }>('SELECT file FROM attachments').map((r) => r.file))
 }
 
 // ---------- Интервали за обслужване ----------

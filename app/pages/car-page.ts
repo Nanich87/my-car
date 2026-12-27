@@ -110,6 +110,10 @@ class CarViewModel extends Observable {
       details.push(e.note)
     }
 
+    if (e.attachmentCount) {
+      details.push(L.car.attachments(e.attachmentCount))
+    }
+
     const amountText = formatMoney(e.amountCents)
     const categoryText = categoryLabel(e.category)
 

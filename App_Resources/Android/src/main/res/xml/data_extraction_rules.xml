@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+. Архивът в Google Drive е до 25 MB на приложение; ако прикачените файлове го надхвърлят,
+  спира да се архивира и базата. Затова са изключени от него, но се пренасят при смяна на телефон
+  (device-transfer няма ограничения и не е описан тук, т.е. пренася всичко).
+-->
+<data-extraction-rules>
+	<cloud-backup>
+		<exclude domain="file" path="attachments/"/>
+	</cloud-backup>
+</data-extraction-rules>

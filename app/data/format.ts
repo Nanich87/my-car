@@ -55,3 +55,12 @@ export function daysText(n: number): string {
 
   return L.docs.daysLeft(n)
 }
+
+/** Размер на файл: „340 KB“ / „2,4 MB“ */
+export function formatFileSize(bytes: number): string {
+  const kb = bytes / 1024
+
+  return kb < 1000
+    ? L.units.kilobytes(formatNumber(Math.max(1, Math.round(kb))))
+    : L.units.megabytes(formatDecimal(kb / 1024, 1))
+}

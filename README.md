@@ -34,6 +34,7 @@
 
 - **Documents with an expiry date:** vignette (annual, quarterly, monthly, weekly, weekend), third-party liability, technical inspection and casco. "Valid until" is calculated automatically from the date and the period but can be changed by hand. Expiring documents are visible right in the list of cars.
 - **Reminders before expiry:** 30, 7 and 1 day before and on the day of expiry, at 10:00. They work with the app closed and are restored after the phone restarts.
+- **Attachments:** invoices, receipts, photos, PDFs and other files for each expense – take a photo on the spot or choose files from the phone (or the cloud). Android only.
 - **Dark mode** and the standard Android calendar for picking dates.
 - **Data stays on the phone** in a local SQLite database. No server, no registration, no internet needed.
 
@@ -100,6 +101,7 @@ app/
     format.ts            formatting for display (1 234,56 €, 12.03.2027)
     db.ts                SQLite database: schema, migrations, transactions
     store.ts             reading and writing cars, expenses and intervals
+    attachments.ts       attached files: camera, choosing, opening, cleanup
     notify.ts            scheduling of reminders for expiring documents
   pages/
     cars-page.*          list of cars
@@ -114,7 +116,8 @@ App_Resources/           icons, name, Android / iOS settings
 ## Notes
 
 - Data is kept in the SQLite database `mycar.db` through [`@nativescript-community/sqlite`](https://github.com/nativescript-community/sqlite) and is deleted when the app is uninstalled.
-  - The tables are `cars`, `expenses`, `expense_parts` (replaced parts) and `service_intervals`. Deleting a car deletes its data in cascade.
+  - The tables are `cars`, `expenses`, `expense_parts` (replaced parts), `attachments` (attached files) and `service_intervals`. Deleting a car deletes its data in cascade.
+  - The attached files themselves are copies in the app's `attachments` folder. They are left out of Android's Google Drive backup (25 MB per app) so that they can't stop the database from being backed up; after restoring from it only their records remain.
   - The category is stored as a key (`fuel`, `vignette`…) and the amount in cents (`amount_cents`) to avoid rounding errors.
   - The schema is versioned with `PRAGMA user_version`: every change is a new function in `MIGRATIONS` in `app/data/db.ts`, run in a transaction.
   - On first start, data from older versions (kept in `ApplicationSettings`) is migrated automatically.

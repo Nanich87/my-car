@@ -1,4 +1,4 @@
-<Page xmlns="http://schemas.nativescript.org/tns.xsd" navigatingTo="navigatingTo">
+<Page xmlns="http://schemas.nativescript.org/tns.xsd" navigatingTo="navigatingTo" navigatedFrom="navigatedFrom">
   <ActionBar title="{{ title }}">
     <NavigationButton text="{{ t('common.cancel') }}" android.systemIcon="ic_menu_back" tap="goBack" />
     <ActionItem ios.position="right" android.position="actionBar">
@@ -59,6 +59,30 @@
 
       <Label text="{{ t('expense.note') }}" class="field-label" />
       <TextView text="{{ note }}" hint="{{ t('expense.noteHint') }}" class="input" />
+
+      <android>
+        <StackLayout>
+          <Label text="{{ t('attachments.title') }}" class="field-label" />
+          <Repeater items="{{ attachmentRows }}">
+            <Repeater.itemTemplate>
+              <GridLayout columns="auto, *, auto" class="att-row">
+                <Image col="0" src="{{ thumb }}" decodeWidth="144" decodeHeight="144" loadMode="async" stretch="aspectFill" class="att-thumb" visibility="{{ isImage ? 'visible' : 'collapsed' }}" tap="{{ open }}" />
+                <Label col="0" text="📄" class="att-thumb att-icon" visibility="{{ isImage ? 'collapsed' : 'visible' }}" tap="{{ open }}" />
+                <StackLayout col="1" verticalAlignment="center" tap="{{ open }}">
+                  <Label text="{{ name }}" class="att-name" textWrap="true" />
+                  <Label text="{{ sizeText }}" class="muted" />
+                </StackLayout>
+                <Label col="2" text="{{ t('attachments.remove') }}" class="att-remove" verticalAlignment="center" tap="{{ remove }}" />
+              </GridLayout>
+            </Repeater.itemTemplate>
+          </Repeater>
+          <Label text="{{ t('attachments.copying') }}" class="muted" visibility="{{ copying ? 'visible' : 'collapsed' }}" />
+          <GridLayout columns="*, *">
+            <Button col="0" text="{{ t('attachments.takePhoto') }}" tap="{{ addPhoto }}" class="-secondary-btn" />
+            <Button col="1" text="{{ t('attachments.chooseFile') }}" tap="{{ addFiles }}" class="-secondary-btn" />
+          </GridLayout>
+        </StackLayout>
+      </android>
 
       <Button text="{{ t('common.save') }}" tap="{{ save }}" class="-primary" />
     </StackLayout>

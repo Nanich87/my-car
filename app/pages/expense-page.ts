@@ -10,9 +10,19 @@ import {
   PropertyChangeData,
   TextField,
 } from '@nativescript/core'
-import { formatAmountInput, formatDate } from '../data/format'
+import {
+  attachmentExists,
+  attachmentPath,
+  chooseFiles,
+  importFile,
+  openAttachment,
+  removeOrphanFiles,
+  takePhoto,
+} from '../data/attachments'
+import { formatAmountInput, formatDate, formatFileSize } from '../data/format'
 import { computeExpiry, isDocumentCategory, isoToDate, parseDecimal, toCents, toIsoDate } from '../data/logic'
 import {
+  Attachment,
   CATEGORY_KEYS,
   categoryLabel,
   DOCUMENT_PERIODS,
@@ -20,7 +30,7 @@ import {
   SERVICE_CATEGORIES,
   SERVICE_ITEMS,
 } from '../data/model'
-import { getExpense, saveExpense } from '../data/store'
+import { getAttachments, getExpense, saveExpense } from '../data/store'
 import { L } from '../strings'
 
 interface NavContext {
@@ -84,6 +94,9 @@ class ExpenseViewModel extends Observable {
   liters = ''
   note = ''
   parts: PartItem[] = []
+  private attachments: Attachment[] = []
+  /** Копират се избрани файлове – дотогава разходът не може да се запази. */
+  copying = false
 
   constructor(ctx: NavContext) {
     super()
@@ -110,6 +123,7 @@ class ExpenseViewModel extends Observable {
     this.set('odometer', existing?.odometer ? String(existing.odometer) : '')
     this.set('liters', existing?.liters ? String(existing.liters).replace('.', L.units.decimalSeparator) : '')
     this.set('note', existing?.note ?? '')
+    this.setAttachments(existing ? getAttachments(existing.id) : [])
     this.applyCategory()
     this.initExpiry(existing)
     this.set('dateText', formatDate(toIsoDate(this.date)))
@@ -207,11 +221,108 @@ class ExpenseViewModel extends Observable {
     })
   }
 
+  // ---------- Прикачени файлове ----------
+
+  private setAttachments(list: Attachment[]) {
+    this.attachments = list
+    this.set(
+      'attachmentRows',
+      list.map((a) => {
+        const isImage = a.mime.startsWith('image/') && attachmentExists(a)
+
+        return {
+          name: a.name,
+          sizeText: formatFileSize(a.size),
+          isImage,
+          thumb: isImage ? attachmentPath(a) : undefined,
+          open: () => this.openFile(a),
+          remove: () => this.removeFile(a),
+        }
+      }),
+    )
+  }
+
+  addPhoto = async (): Promise<void> => {
+    const now = new Date()
+    const time = [now.getHours(), now.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':')
+    try {
+      const photo = await takePhoto(L.attachments.photoName(formatDate(toIsoDate(now)), time))
+      if (photo) {
+        this.setAttachments([...this.attachments, photo])
+      }
+    } catch (e) {
+      console.error('takePhoto', e)
+      await this.error(L.attachments.noCamera)
+    }
+  }
+
+  addFiles = async (): Promise<void> => {
+    if (this.copying) {
+      return this.error(L.attachments.wait)
+    }
+
+    let uris: android.net.Uri[]
+    try {
+      uris = await chooseFiles()
+    } catch (e) {
+      console.error('chooseFiles', e)
+
+      return this.error(L.attachments.noPicker)
+    }
+
+    let failed = 0
+    this.set('copying', true)
+    for (const uri of uris) {
+      try {
+        const added = await importFile(uri)
+        this.setAttachments([...this.attachments, added])
+      } catch (e) {
+        console.error('importFile', e)
+        failed++
+      }
+    }
+
+    this.set('copying', false)
+    if (failed) {
+      await this.error(L.attachments.copyFailed(failed))
+    }
+  }
+
+  private async openFile(a: Attachment): Promise<void> {
+    if (!attachmentExists(a)) {
+      return this.error(L.attachments.missing)
+    }
+
+    try {
+      openAttachment(a)
+    } catch (e) {
+      console.error('openAttachment', e)
+      await this.error(L.attachments.cannotOpen)
+    }
+  }
+
+  /** Маха файла от списъка; самият файл се трие след запазване. */
+  private async removeFile(a: Attachment): Promise<void> {
+    const ok = await Dialogs.confirm({
+      title: L.attachments.removeTitle,
+      message: L.attachments.removeConfirm(a.name),
+      okButtonText: L.attachments.removeOk,
+      cancelButtonText: L.common.cancel,
+    })
+    if (ok) {
+      this.setAttachments(this.attachments.filter((x) => x.id !== a.id))
+    }
+  }
+
   private error(message: string): Promise<void> {
     return Dialogs.alert({ title: L.common.error, message, okButtonText: L.common.ok })
   }
 
   save = async (): Promise<void> => {
+    if (this.copying) {
+      return this.error(L.attachments.wait)
+    }
+
     const category = this.category
     const parts = SERVICE_CATEGORIES.includes(category) ? this.parts.filter((p) => p.checked).map((p) => p.key) : []
 
@@ -241,18 +352,21 @@ class ExpenseViewModel extends Observable {
       return this.error(L.expense.validBeforeDate)
     }
 
-    saveExpense({
-      id: this.expenseId,
-      carId: this.carId,
-      category,
-      amountCents: toCents(amount ?? 0),
-      date,
-      odometer: odometer ? Math.round(odometer) : undefined,
-      liters: liters || undefined,
-      note: this.note.trim() || undefined,
-      parts: parts.length ? parts : undefined,
-      validUntil,
-    })
+    saveExpense(
+      {
+        id: this.expenseId,
+        carId: this.carId,
+        category,
+        amountCents: toCents(amount ?? 0),
+        date,
+        odometer: odometer ? Math.round(odometer) : undefined,
+        liters: liters || undefined,
+        note: this.note.trim() || undefined,
+        parts: parts.length ? parts : undefined,
+        validUntil,
+      },
+      this.attachments,
+    )
     Frame.topmost().goBack()
   }
 }
@@ -264,6 +378,13 @@ export function navigatingTo(args: NavigatedData): void {
 
   const page = args.object as Page
   page.bindingContext = new ExpenseViewModel(page.navigationContext as NavContext)
+}
+
+/** При отказ новите файлове остават без запис в базата и се трият. */
+export function navigatedFrom(args: NavigatedData): void {
+  if (args.isBackNavigation) {
+    removeOrphanFiles()
+  }
 }
 
 export function goBack(): void {

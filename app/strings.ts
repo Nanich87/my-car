@@ -34,6 +34,8 @@ export const L = {
     money: (amount: string) => `${amount} €`,
     months: (m: number) => `${m} мес.`,
     days: (n: number) => `${n} ${plural(n, 'ден', 'дни')}`,
+    kilobytes: (n: string) => `${n} KB`,
+    megabytes: (n: string) => `${n} MB`,
     decimalSeparator: ',',
     thousandsSeparator: '\u00a0',
   },
@@ -143,6 +145,7 @@ export const L = {
     docExpired: 'изтече!',
     docToday: 'днес',
     validUntil: (date: string) => `валидна до ${date}`,
+    attachments: (n: number) => `📎 ${n}`,
     editCar: 'Редактирай автомобила',
     deleteCar: 'Изтрий автомобила',
     deleteExpenseConfirm: 'Сигурни ли сте, че искате да изтриете този разход?',
@@ -170,6 +173,25 @@ export const L = {
     invalidAmount: 'Въведете валидна сума.',
     invalidNumber: (field: string) => `Невалидна стойност в „${field}“.`,
     validBeforeDate: '„Валидна до“ не може да е преди датата на плащане.',
+  },
+
+  attachments: {
+    title: 'Прикачени файлове',
+    takePhoto: 'Снимай',
+    chooseFile: 'Избери файл',
+    copying: 'Копиране…',
+    remove: '✕',
+    removeTitle: 'Премахване',
+    removeConfirm: (name: string) => `„${name}“ ще бъде премахнат при запазване на разхода. Продължаване?`,
+    removeOk: 'Премахни',
+    photoName: (date: string, time: string) => `Снимка ${date} ${time}.jpg`,
+    wait: 'Изчакайте файловете да се копират.',
+    noCamera: 'Камерата не може да бъде отворена.',
+    noPicker: 'Изборът на файлове не може да бъде отворен.',
+    copyFailed: (n: number) =>
+      `${n} ${plural(n, 'файл не може', 'файла не могат')} да ${plural(n, 'бъде прикачен', 'бъдат прикачени')}.`,
+    cannotOpen: 'Няма приложение, което да отвори този файл.',
+    missing: 'Файлът липсва на този телефон.',
   },
 
   service: {

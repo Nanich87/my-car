@@ -6,6 +6,7 @@ import {
   computeExpiry,
   daysBetween,
   documentStatus,
+  fileExtension,
   fuelConsumption,
   parseDecimal,
   serviceStatus,
@@ -153,4 +154,12 @@ describe('serviceStatus', () => {
     ]
     assert.equal(status(exps, '2026-01-02', 'oil')?.dueKm, 70000)
   })
+})
+
+test('fileExtension', () => {
+  assert.equal(fileExtension('Фактура 12.PDF'), 'pdf')
+  assert.equal(fileExtension('архив.tar.gz'), 'gz')
+  assert.equal(fileExtension('без разширение'), '')
+  assert.equal(fileExtension('.nomedia'), '')
+  assert.equal(fileExtension('a./../x'), '')
 })
